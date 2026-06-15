@@ -1,0 +1,1766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="ROOM.AI — AI-powered interior design suggestions. Upload a room photo and receive personalized redesign ideas powered by CLIP and LLM analysis.">
+    <title>ROOM.AI — AI Interior Design Suggester</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=DM+Serif+Display&display=swap" rel="stylesheet">
+    <style>
+        /* ===== RESET & BASE ===== */
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #0D0D0B;
+            --surface: #161612;
+            --surface-hover: #1E1E18;
+            --accent-gold: #D4A853;
+            --accent-gold-dim: rgba(212, 168, 83, 0.4);
+            --accent-gold-subtle: rgba(212, 168, 83, 0.2);
+            --accent-orange: #C4673A;
+            --accent-orange-dim: rgba(196, 103, 58, 0.15);
+            --text-primary: #F0EBE0;
+            --text-secondary: #8A8479;
+            --text-muted: #5C584F;
+            --font-heading: 'DM Serif Display', serif;
+            --font-body: 'DM Sans', sans-serif;
+            --radius-sm: 6px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --radius-full: 9999px;
+            --transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-primary);
+            font-family: var(--font-body);
+            line-height: 1.6;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .app-shell {
+            display: none;
+        }
+
+        .app-shell.visible {
+            display: block;
+            animation: fadeInUp 0.65s ease;
+        }
+
+        /* ===== ENTRY PAGE ===== */
+        .entry-screen {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            z-index: 2;
+            padding: 28px;
+            overflow: hidden;
+        }
+
+        .entry-screen.hidden {
+            display: none;
+        }
+
+        .entry-glow {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(2px);
+            animation: drift 14s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        .entry-glow--gold {
+            width: 420px;
+            height: 420px;
+            background: radial-gradient(circle, rgba(212, 168, 83, 0.2), transparent 70%);
+            top: -120px;
+            right: -120px;
+        }
+
+        .entry-glow--orange {
+            width: 360px;
+            height: 360px;
+            background: radial-gradient(circle, rgba(196, 103, 58, 0.18), transparent 70%);
+            left: -140px;
+            bottom: -120px;
+            animation-delay: 1.5s;
+        }
+
+        .entry-card {
+            width: min(980px, 100%);
+            background: linear-gradient(165deg, rgba(35, 34, 28, 0.62), rgba(13, 13, 11, 0.78));
+            border: 1px solid rgba(212, 168, 83, 0.26);
+            border-radius: 24px;
+            padding: 48px;
+            box-shadow: 0 20px 70px rgba(0, 0, 0, 0.45);
+            position: relative;
+            overflow: hidden;
+            backdrop-filter: blur(16px) saturate(120%);
+            -webkit-backdrop-filter: blur(16px) saturate(120%);
+        }
+
+        .entry-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent-gold), var(--accent-orange));
+        }
+
+        .entry-kicker {
+            font-size: 11px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--accent-gold);
+            margin-bottom: 12px;
+        }
+
+        .entry-title {
+            font-family: var(--font-heading);
+            font-size: clamp(36px, 7vw, 72px);
+            letter-spacing: 2px;
+            line-height: 0.95;
+            color: var(--text-primary);
+            margin-bottom: 16px;
+            text-shadow: 0 0 40px rgba(212, 168, 83, 0.12);
+        }
+
+        .entry-title span {
+            color: var(--accent-gold);
+        }
+
+        .entry-subtitle {
+            font-size: 15px;
+            color: var(--text-secondary);
+            max-width: 720px;
+            margin-bottom: 28px;
+        }
+
+        .entry-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px;
+            margin-bottom: 28px;
+        }
+
+        .entry-chip {
+            background: linear-gradient(160deg, rgba(33, 32, 26, 0.62), rgba(18, 18, 15, 0.66));
+            border: 1px solid var(--accent-gold-subtle);
+            border-radius: 12px;
+            padding: 14px;
+            font-size: 12px;
+            color: var(--text-secondary);
+            animation: revealUp 0.6s ease both;
+            backdrop-filter: blur(10px) saturate(120%);
+            -webkit-backdrop-filter: blur(10px) saturate(120%);
+        }
+
+        .entry-chip strong {
+            display: block;
+            color: var(--text-primary);
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+
+        .entry-actions {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 6px;
+        }
+
+        .entry-btn {
+            border: 1px solid transparent;
+            border-radius: 9999px;
+            padding: 12px 24px;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            cursor: pointer;
+            transition: var(--transition);
+            font-weight: 600;
+        }
+
+        .entry-btn--primary {
+            background: var(--accent-gold);
+            color: var(--bg);
+        }
+
+        .entry-btn--primary:hover {
+            background: #E0B65E;
+            transform: translateY(-1px);
+            box-shadow: 0 8px 24px rgba(212, 168, 83, 0.22);
+        }
+
+        .entry-btn--ghost {
+            background: transparent;
+            color: var(--text-primary);
+            border-color: var(--accent-gold-dim);
+        }
+
+        .entry-btn--ghost:hover {
+            border-color: var(--accent-gold);
+            background: rgba(212, 168, 83, 0.08);
+        }
+
+        .info-panel {
+            margin-top: 24px;
+            display: none;
+            border: 1px solid var(--accent-gold-subtle);
+            border-radius: 14px;
+            background: rgba(22, 22, 18, 0.75);
+            padding: 20px;
+        }
+
+        .info-panel.visible {
+            display: block;
+            animation: fadeIn 0.35s ease;
+        }
+
+        .info-title {
+            font-size: 12px;
+            color: var(--accent-gold);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+
+        .info-copy {
+            color: var(--text-secondary);
+            font-size: 13px;
+            line-height: 1.75;
+        }
+
+        .info-list {
+            margin-top: 12px;
+            display: grid;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-primary);
+        }
+
+        .info-item {
+            display: flex;
+            gap: 8px;
+        }
+
+        .info-item::before {
+            content: '•';
+            color: var(--accent-orange);
+        }
+
+        @keyframes drift {
+            0%, 100% { transform: translate3d(0, 0, 0); }
+            50% { transform: translate3d(0, -18px, 0); }
+        }
+
+        @keyframes revealUp {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* ===== AMBIENT BACKGROUND ===== */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -200px;
+            right: -200px;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(212, 168, 83, 0.04) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        body::after {
+            content: '';
+            position: fixed;
+            bottom: -300px;
+            left: -200px;
+            width: 700px;
+            height: 700px;
+            background: radial-gradient(circle, rgba(196, 103, 58, 0.03) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ===== LAYOUT ===== */
+        .container {
+            max-width: 1380px;
+            margin: 0 auto;
+            padding: 0 24px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ===== HEADER ===== */
+        header {
+            padding: 64px 0 48px;
+            text-align: center;
+        }
+
+        .logo {
+            font-family: var(--font-heading);
+            font-size: 56px;
+            color: var(--accent-gold);
+            letter-spacing: 4px;
+            line-height: 1;
+            margin-bottom: 12px;
+            text-shadow: 0 0 60px rgba(212, 168, 83, 0.15);
+        }
+
+        .logo span {
+            color: var(--text-muted);
+            font-size: 48px;
+        }
+
+        .subtitle {
+            font-family: var(--font-body);
+            font-size: 16px;
+            color: var(--text-secondary);
+            font-weight: 300;
+            letter-spacing: 2px;
+            text-transform: lowercase;
+        }
+
+        /* ===== DIVIDER ===== */
+        .divider {
+            width: 60px;
+            height: 1px;
+            background: var(--accent-gold-dim);
+            margin: 40px auto;
+        }
+
+        /* ===== UPLOAD ZONE ===== */
+        .upload-section {
+            margin-bottom: 32px;
+        }
+
+        .drop-zone {
+            position: relative;
+            border: 2px dashed var(--accent-gold-dim);
+            border-radius: var(--radius-lg);
+            padding: 64px 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: var(--transition);
+            background: var(--surface);
+            overflow: hidden;
+            min-height: 280px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .drop-zone:hover {
+            border-color: var(--accent-gold);
+            background: var(--surface-hover);
+        }
+
+        .drop-zone.drag-over {
+            border-color: var(--accent-gold);
+            background: rgba(212, 168, 83, 0.05);
+            transform: scale(1.01);
+        }
+
+        .drop-zone.has-image {
+            padding: 0;
+            display: block;
+            min-height: 0;
+        }
+
+        .drop-zone__icon {
+            width: 48px;
+            height: 48px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+            transition: var(--transition);
+        }
+
+        .drop-zone:hover .drop-zone__icon {
+            opacity: 0.8;
+            transform: translateY(-2px);
+        }
+
+        .drop-zone__label {
+            font-size: 15px;
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+
+        .drop-zone__label strong {
+            color: var(--accent-gold);
+            font-weight: 500;
+        }
+
+        .drop-zone__sublabel {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 8px;
+            letter-spacing: 0.5px;
+        }
+
+        .drop-zone__prompt {
+            transition: var(--transition);
+        }
+
+        .drop-zone.has-image .drop-zone__prompt {
+            display: none;
+        }
+
+        .drop-zone__preview {
+            display: none;
+            width: 100%;
+            aspect-ratio: var(--preview-ratio, 16 / 9);
+            max-height: min(72vh, 720px);
+            position: relative;
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            background: #0f0f0c;
+        }
+
+        .drop-zone.has-image .drop-zone__preview {
+            display: block;
+        }
+
+        .drop-zone__preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+
+        .drop-zone__preview-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 16px 20px;
+            background: linear-gradient(transparent, rgba(13, 13, 11, 0.9));
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .drop-zone__filename {
+            font-size: 13px;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 70%;
+        }
+
+        .drop-zone__change {
+            font-size: 12px;
+            color: var(--accent-gold);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 500;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        /* ===== ANALYZE BUTTON ===== */
+        .analyze-btn {
+            width: 100%;
+            padding: 18px 32px;
+            background: var(--accent-gold);
+            color: var(--bg);
+            font-family: var(--font-body);
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            border: none;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .analyze-btn:hover:not(:disabled) {
+            background: #E0B65E;
+            transform: translateY(-1px);
+            box-shadow: 0 8px 30px rgba(212, 168, 83, 0.2);
+        }
+
+        .analyze-btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .analyze-btn:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+
+        .analyze-btn__text {
+            transition: var(--transition);
+        }
+
+        .analyze-btn.loading .analyze-btn__text {
+            opacity: 0;
+        }
+
+        .analyze-btn__spinner {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 22px;
+            height: 22px;
+            border: 2.5px solid rgba(13, 13, 11, 0.2);
+            border-top-color: var(--bg);
+            border-radius: 50%;
+            opacity: 0;
+            transition: var(--transition);
+            animation: spin 0.8s linear infinite;
+        }
+
+        .analyze-btn.loading .analyze-btn__spinner {
+            opacity: 1;
+        }
+
+        .controls-row {
+            margin-top: 12px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .style-dropdown {
+            position: relative;
+            min-width: 220px;
+        }
+
+        .style-dropdown__trigger {
+            width: 100%;
+            border: 1px solid rgba(212, 168, 83, 0.35);
+            background: linear-gradient(160deg, rgba(33, 32, 26, 0.68), rgba(17, 17, 14, 0.82));
+            color: var(--text-primary);
+            border-radius: 9999px;
+            padding: 10px 14px 10px 16px;
+            font-size: 12px;
+            letter-spacing: 1.1px;
+            text-transform: uppercase;
+            outline: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            transition: var(--transition);
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.22);
+        }
+
+        .style-dropdown__trigger:hover,
+        .style-dropdown.open .style-dropdown__trigger {
+            border-color: var(--accent-gold);
+            background: linear-gradient(160deg, rgba(43, 41, 33, 0.74), rgba(20, 20, 16, 0.88));
+        }
+
+        .style-dropdown__caret {
+            width: 10px;
+            height: 10px;
+            border-right: 2px solid var(--accent-gold);
+            border-bottom: 2px solid var(--accent-gold);
+            transform: rotate(45deg) translateY(-1px);
+            transition: var(--transition);
+            opacity: 0.9;
+            flex: 0 0 auto;
+        }
+
+        .style-dropdown.open .style-dropdown__caret {
+            transform: rotate(-135deg) translateY(-1px);
+        }
+
+        .style-dropdown__menu {
+            position: absolute;
+            top: calc(100% + 8px);
+            left: 0;
+            width: 100%;
+            display: none;
+            padding: 8px;
+            border-radius: 14px;
+            border: 1px solid rgba(212, 168, 83, 0.28);
+            background: linear-gradient(175deg, rgba(24, 24, 20, 0.95), rgba(14, 14, 12, 0.95));
+            box-shadow: 0 18px 36px rgba(0, 0, 0, 0.42);
+            z-index: 40;
+            backdrop-filter: blur(12px) saturate(120%);
+            -webkit-backdrop-filter: blur(12px) saturate(120%);
+        }
+
+        .style-dropdown.open .style-dropdown__menu {
+            display: grid;
+            gap: 4px;
+            animation: fadeIn 0.2s ease;
+        }
+
+        .style-dropdown__option {
+            width: 100%;
+            text-align: left;
+            border: 1px solid transparent;
+            border-radius: 10px;
+            background: transparent;
+            color: var(--text-primary);
+            padding: 9px 10px;
+            font-size: 12px;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .style-dropdown__option:hover {
+            background: rgba(212, 168, 83, 0.11);
+            border-color: rgba(212, 168, 83, 0.25);
+        }
+
+        .style-dropdown__option.is-selected {
+            background: linear-gradient(90deg, rgba(212, 168, 83, 0.24), rgba(196, 103, 58, 0.2));
+            border-color: rgba(212, 168, 83, 0.48);
+            color: #F8E8C8;
+        }
+
+        .regenerate-btn {
+            border: 1px solid var(--accent-gold-dim);
+            background: rgba(212, 168, 83, 0.08);
+            color: var(--text-primary);
+            border-radius: 9999px;
+            padding: 10px 16px;
+            font-size: 12px;
+            letter-spacing: 1.3px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .regenerate-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .regenerate-btn:hover:not(:disabled) {
+            border-color: var(--accent-gold);
+            background: rgba(212, 168, 83, 0.16);
+        }
+
+        @keyframes spin {
+            to { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+
+        /* ===== LOADING TEXT ===== */
+        .loading-status {
+            text-align: center;
+            padding: 16px 0;
+            font-size: 13px;
+            color: var(--text-muted);
+            letter-spacing: 0.5px;
+            display: none;
+        }
+
+        .loading-status.visible {
+            display: block;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .loading-step {
+            color: var(--accent-gold);
+            margin-left: 6px;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            font-size: 11px;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        /* ===== ERROR ===== */
+        .error-message {
+            display: none;
+            padding: 16px 20px;
+            background: var(--accent-orange-dim);
+            border: 1px solid rgba(196, 103, 58, 0.3);
+            border-radius: var(--radius-md);
+            color: var(--accent-orange);
+            font-size: 14px;
+            margin-top: 16px;
+            line-height: 1.5;
+        }
+
+        .error-message.visible {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        /* ===== RESULTS ===== */
+        .results {
+            display: none;
+            margin-top: 48px;
+            padding-bottom: 80px;
+        }
+
+        .results.visible {
+            display: block;
+            animation: fadeInUp 0.6s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ===== RESULTS ACTIONS ===== */
+        .result-actions {
+            display: flex;
+            justify-content: center;
+            margin-top: 48px;
+            gap: 12px;
+        }
+
+        .results-action-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px 28px;
+            border-radius: var(--radius-full);
+            background: linear-gradient(160deg, rgba(180, 130, 71, 0.24), rgba(196, 103, 58, 0.12));
+            border: 1px solid var(--accent-gold-dim);
+            color: var(--accent-gold);
+            font-size: 12px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-weight: 600;
+            text-decoration: none;
+            transition: var(--transition);
+            cursor: pointer;
+        }
+
+        .results-action-btn:hover {
+            background: linear-gradient(160deg, rgba(180, 130, 71, 0.32), rgba(196, 103, 58, 0.18));
+            border-color: var(--accent-gold);
+            transform: translateY(-2px);
+            box-shadow: 0 12px 32px rgba(212, 168, 83, 0.16);
+        }
+
+        .section-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            color: var(--text-muted);
+            margin-bottom: 16px;
+            font-weight: 500;
+        }
+
+        .section-label--pop {
+            display: inline-block;
+            color: var(--accent-gold);
+            text-shadow: 0 0 22px rgba(212, 168, 83, 0.18);
+        }
+
+        #suggestionsBlock.pop .section-label--pop {
+            animation: headingPop 0.5s cubic-bezier(0.2, 0.9, 0.2, 1);
+        }
+
+        @keyframes headingPop {
+            0% {
+                transform: scale(0.9);
+                opacity: 0.5;
+            }
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .result-block {
+            margin-bottom: 40px;
+            background: linear-gradient(160deg, rgba(22, 22, 18, 0.42), rgba(12, 12, 10, 0.5));
+            border: 1px solid rgba(212, 168, 83, 0.14);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            backdrop-filter: blur(8px) saturate(120%);
+            -webkit-backdrop-filter: blur(8px) saturate(120%);
+        }
+
+        .analysis-report {
+            display: grid;
+            gap: 10px;
+            color: var(--text-secondary);
+            font-size: 13px;
+            line-height: 1.75;
+        }
+
+        .analysis-report__row strong {
+            color: var(--accent-gold);
+            margin-right: 8px;
+            letter-spacing: 0.5px;
+        }
+
+        /* ===== COLOR SWATCHES ===== */
+        .color-swatches {
+            display: flex;
+            gap: 24px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .swatch {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            transition: var(--transition);
+        }
+
+        .swatch:hover {
+            transform: translateY(-3px);
+        }
+
+        .swatch__circle {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            border: 2px solid rgba(240, 235, 224, 0.08);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+            transition: var(--transition);
+        }
+
+        .swatch:hover .swatch__circle {
+            transform: scale(1.1);
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+        }
+
+        .swatch__hex {
+            font-size: 11px;
+            color: var(--text-secondary);
+            font-family: var(--font-body);
+            letter-spacing: 0.5px;
+            font-weight: 400;
+        }
+
+        .swatch__meta {
+            font-size: 10px;
+            color: var(--text-muted);
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+            line-height: 1.5;
+            text-align: center;
+        }
+
+        /* ===== DETECTED ELEMENTS (PILLS) ===== */
+        .pills {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            background: var(--surface);
+            border: 1px solid var(--accent-gold-subtle);
+            border-radius: var(--radius-full);
+            font-size: 13px;
+            color: var(--text-primary);
+            font-weight: 400;
+            transition: var(--transition);
+        }
+
+        .pill:hover {
+            background: var(--surface-hover);
+            border-color: var(--accent-gold-dim);
+            transform: translateY(-1px);
+        }
+
+        .pill__score {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-weight: 300;
+        }
+
+        /* ===== MOOD BADGES ===== */
+        .moods {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .mood-badge {
+            padding: 10px 24px;
+            background: var(--accent-orange);
+            color: var(--bg);
+            border-radius: var(--radius-full);
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            text-transform: capitalize;
+            transition: var(--transition);
+        }
+
+        .mood-reason {
+            margin-top: 8px;
+            color: var(--text-secondary);
+            font-size: 12px;
+            line-height: 1.6;
+            max-width: 900px;
+        }
+
+        .mood-badge:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(196, 103, 58, 0.3);
+        }
+
+        /* ===== SUGGESTION CARDS ===== */
+        .suggestions-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 18px;
+        }
+
+        .suggestion-card {
+            background: linear-gradient(160deg, rgba(30, 29, 24, 0.5), rgba(20, 20, 16, 0.68));
+            border: 1px solid var(--accent-gold-subtle);
+            border-radius: var(--radius-lg);
+            padding: 30px 30px;
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+            backdrop-filter: blur(12px) saturate(120%);
+            -webkit-backdrop-filter: blur(12px) saturate(120%);
+        }
+
+        /* ===== POPUP MODAL ===== */
+        .popup-overlay {
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(5, 5, 4, 0.62);
+            backdrop-filter: blur(7px);
+            -webkit-backdrop-filter: blur(7px);
+            z-index: 30;
+        }
+
+        .popup-overlay.visible {
+            display: flex;
+            animation: fadeIn 0.2s ease;
+        }
+
+        .popup-card {
+            width: min(500px, 100%);
+            background: linear-gradient(160deg, rgba(35, 34, 28, 0.72), rgba(14, 14, 12, 0.86));
+            border: 1px solid rgba(212, 168, 83, 0.32);
+            border-radius: 16px;
+            padding: 22px;
+            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.42);
+            backdrop-filter: blur(16px) saturate(120%);
+            -webkit-backdrop-filter: blur(16px) saturate(120%);
+        }
+
+        .popup-title {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--accent-gold);
+            margin-bottom: 10px;
+        }
+
+        .popup-text {
+            color: var(--text-primary);
+            font-size: 14px;
+            line-height: 1.7;
+            margin-bottom: 16px;
+        }
+
+        .popup-actions {
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .popup-close {
+            border: 1px solid rgba(212, 168, 83, 0.4);
+            background: rgba(212, 168, 83, 0.12);
+            color: var(--text-primary);
+            border-radius: 9999px;
+            padding: 10px 16px;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .popup-close:hover {
+            background: rgba(212, 168, 83, 0.18);
+            border-color: rgba(212, 168, 83, 0.6);
+        }
+
+        .suggestion-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent-gold), var(--accent-orange));
+            opacity: 0;
+            transition: var(--transition);
+        }
+
+        .suggestion-card:hover {
+            border-color: var(--accent-gold-dim);
+            transform: translateY(-3px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .suggestion-card:hover::before {
+            opacity: 1;
+        }
+
+        .suggestion-card__number {
+            font-family: var(--font-heading);
+            font-size: 36px;
+            color: var(--accent-gold);
+            opacity: 0.15;
+            position: absolute;
+            top: 16px;
+            right: 20px;
+            line-height: 1;
+        }
+
+        .suggestion-card__content {
+            font-family: var(--font-body);
+            font-size: 15px;
+            line-height: 2.05;
+            color: var(--text-primary);
+            white-space: pre-wrap;
+            word-break: break-word;
+            max-width: 100%;
+        }
+
+        .suggestion-card__content br {
+            line-height: 2.2;
+        }
+
+        .suggestion-card__title {
+            font-family: var(--font-heading);
+            font-size: 26px;
+            color: var(--accent-gold);
+            letter-spacing: 0.3px;
+            margin-bottom: 14px;
+            line-height: 1.2;
+        }
+
+        .suggestion-card__label {
+            color: var(--accent-orange);
+            font-weight: 600;
+            letter-spacing: 0.2px;
+        }
+
+        .palette-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 10px 0 14px;
+        }
+
+        .palette-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 10px;
+            border-radius: 9999px;
+            border: 1px solid rgba(212, 168, 83, 0.3);
+            background: rgba(24, 24, 20, 0.55);
+            font-size: 12px;
+            line-height: 1;
+            color: var(--text-secondary);
+        }
+
+        .palette-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            border: 1px solid rgba(240, 235, 224, 0.35);
+            box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35) inset;
+            flex: 0 0 12px;
+        }
+
+        .suggestion-card__content a {
+            color: var(--accent-gold);
+            text-decoration: none;
+            border-bottom: 1px dashed rgba(212, 168, 83, 0.45);
+            transition: var(--transition);
+        }
+
+        .suggestion-card__content a:hover {
+            color: #F0C36A;
+            border-bottom-color: rgba(240, 195, 106, 0.7);
+        }
+
+        /* ===== FOOTER ===== */
+        footer {
+            text-align: center;
+            padding: 32px 0;
+            border-top: 1px solid rgba(212, 168, 83, 0.08);
+            margin-top: 24px;
+        }
+
+        footer p {
+            font-size: 12px;
+            color: var(--text-muted);
+            letter-spacing: 1px;
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .entry-card {
+                padding: 30px 22px;
+                border-radius: 18px;
+            }
+
+            .entry-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .logo {
+                font-size: 40px;
+            }
+
+            .logo span {
+                font-size: 34px;
+            }
+
+            header {
+                padding: 48px 0 32px;
+            }
+
+            .suggestions-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .color-swatches {
+                gap: 16px;
+            }
+
+            .swatch__circle {
+                width: 46px;
+                height: 46px;
+            }
+
+            .drop-zone {
+                min-height: 220px;
+                padding: 48px 24px;
+            }
+
+            .style-dropdown {
+                width: 100%;
+                min-width: 0;
+            }
+
+            .controls-row {
+                flex-direction: column;
+                align-items: stretch;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 0 16px;
+            }
+
+            .logo {
+                font-size: 32px;
+            }
+
+            .logo span {
+                font-size: 28px;
+            }
+
+            .analyze-btn {
+                padding: 16px 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <section class="entry-screen" id="entryScreen">
+        <div class="entry-glow entry-glow--gold"></div>
+        <div class="entry-glow entry-glow--orange"></div>
+        <div class="entry-card">
+            <p class="entry-kicker">Room.AI Experience</p>
+            <h1 class="entry-title">Design Starts <span>At Entry</span></h1>
+            <p class="entry-subtitle">
+                Upload one room photo and get an instant analysis of colors, detected elements, room mood, and redesign direction.
+                No login. No setup. Just a clean, modern flow built around your interior style.
+            </p>
+
+            <div class="entry-grid">
+                <div class="entry-chip" style="animation-delay: 0.05s;">
+                    <strong>AI Detection</strong>
+                    Furniture and room elements are extracted from your image.
+                </div>
+                <div class="entry-chip" style="animation-delay: 0.12s;">
+                    <strong>Color Intelligence</strong>
+                    Dominant palette is mapped to help guide redesign choices.
+                </div>
+                <div class="entry-chip" style="animation-delay: 0.19s;">
+                    <strong>Redesign Engine</strong>
+                    Suggestions are generated in your existing visual theme.
+                </div>
+            </div>
+
+            <div class="entry-actions">
+                <button class="entry-btn entry-btn--primary" id="startExperienceBtn">Start Experience</button>
+                <button class="entry-btn entry-btn--ghost" id="infoToggleBtn">Info</button>
+            </div>
+
+            <div class="info-panel" id="infoPanel">
+                <p class="info-title">How This Works</p>
+                <p class="info-copy">
+                    This is an entry page only. No account flow is required. Click Start Experience to open the analyzer interface.
+                    Click Info any time to view this overview panel.
+                </p>
+                <div class="info-list">
+                    <p class="info-item">Accepted formats: JPG, PNG, WEBP</p>
+                    <p class="info-item">Non-room images are rejected with a clear message</p>
+                    <p class="info-item">Suggestions always render in the same dark-gold visual theme</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="container app-shell" id="appShell">
+        <!-- HEADER -->
+        <header>
+            <h1 class="logo">ROOM<span>.AI</span></h1>
+            <p class="subtitle">drop a photo. get a redesign.</p>
+        </header>
+
+        <div class="divider"></div>
+
+        <!-- UPLOAD SECTION -->
+        <section class="upload-section">
+            <div class="drop-zone" id="dropZone">
+                <div class="drop-zone__prompt">
+                    <svg class="drop-zone__icon" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="6" y="10" width="36" height="28" rx="4" stroke="#D4A853" stroke-width="2"/>
+                        <circle cx="18" cy="22" r="4" stroke="#D4A853" stroke-width="2"/>
+                        <path d="M6 32L16 24L22 30L32 20L42 30" stroke="#D4A853" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="35" cy="18" r="2" fill="#D4A853" opacity="0.4"/>
+                    </svg>
+                    <p class="drop-zone__label"><strong>Click to upload</strong> or drag & drop</p>
+                    <p class="drop-zone__sublabel">JPG, PNG, WEBP — max 10MB</p>
+                </div>
+                <div class="drop-zone__preview">
+                    <img id="previewImg" src="" alt="Room preview">
+                    <div class="drop-zone__preview-overlay">
+                        <span class="drop-zone__filename" id="fileName"></span>
+                        <span class="drop-zone__change">change</span>
+                    </div>
+                </div>
+            </div>
+            <input type="file" id="fileInput" accept="image/*">
+        </section>
+
+        <!-- ANALYZE BUTTON -->
+        <button class="analyze-btn" id="analyzeBtn" disabled>
+            <span class="analyze-btn__text">Analyze Room</span>
+            <span class="analyze-btn__spinner"></span>
+        </button>
+
+        <div class="controls-row">
+            <div class="style-dropdown" id="styleDropdown">
+                <button class="style-dropdown__trigger" id="styleTrigger" type="button" aria-expanded="false" aria-haspopup="listbox">
+                    <span id="styleTriggerLabel">Balanced</span>
+                    <span class="style-dropdown__caret" aria-hidden="true"></span>
+                </button>
+                <div class="style-dropdown__menu" id="styleMenu" role="listbox">
+                    <button class="style-dropdown__option is-selected" type="button" data-value="balanced">Balanced</button>
+                    <button class="style-dropdown__option" type="button" data-value="modern">Modern</button>
+                    <button class="style-dropdown__option" type="button" data-value="minimalist">Minimalist</button>
+                    <button class="style-dropdown__option" type="button" data-value="rustic">Rustic</button>
+                    <button class="style-dropdown__option" type="button" data-value="scandinavian">Scandinavian</button>
+                    <button class="style-dropdown__option" type="button" data-value="industrial">Industrial</button>
+                </div>
+                <input id="styleSelector" type="hidden" value="balanced">
+            </div>
+            <button class="regenerate-btn" id="regenerateBtn" disabled>Regenerate Suggestions</button>
+        </div>
+
+        <!-- LOADING STATUS -->
+        <p class="loading-status" id="loadingStatus">Analyzing your room... <span class="loading-step" id="loadingStep"></span></p>
+
+        <!-- ERROR -->
+        <div class="error-message" id="errorMessage"></div>
+
+        <!-- RESULTS -->
+        <section class="results" id="results">
+            <div class="result-block" id="analysisSummaryBlock">
+                <p class="section-label">AI Analysis Report</p>
+                <div class="analysis-report" id="analysisSummary"></div>
+            </div>
+
+            <!-- COLORS -->
+            <div class="result-block" id="colorsBlock">
+                <p class="section-label">Dominant Colors</p>
+                <div class="color-swatches" id="colorSwatches"></div>
+            </div>
+
+            <!-- DETECTED ELEMENTS -->
+            <div class="result-block" id="elementsBlock">
+                <p class="section-label">Detected Elements</p>
+                <div class="pills" id="elementPills"></div>
+            </div>
+
+            <!-- MOOD -->
+            <div class="result-block" id="moodBlock">
+                <p class="section-label">Room Mood</p>
+                <div class="moods" id="moodBadges"></div>
+                <p class="mood-reason" id="moodReason"></p>
+            </div>
+
+            <div class="divider"></div>
+
+            <!-- SUGGESTIONS -->
+            <div class="result-block" id="suggestionsBlock">
+                <p class="section-label section-label--pop" id="suggestionsHeading">Redesign Suggestions</p>
+                <div class="suggestions-grid" id="suggestionsGrid"></div>
+            </div>
+
+            <!-- RESULTS ACTIONS -->
+            <div class="result-actions">
+                <a class="results-action-btn" id="explainBtn" href="/how" title="View how the AI analyzed this image">
+                    Explain AI / How It Works
+                </a>
+            </div>
+        </section>
+
+        <footer>
+            <p>ROOM.AI &mdash; Powered by CLIP &amp; HuggingFace</p>
+        </footer>
+    </div>
+
+    <div class="popup-overlay" id="popupOverlay" role="dialog" aria-modal="true" aria-labelledby="popupTitle">
+        <div class="popup-card">
+            <p class="popup-title" id="popupTitle">Notice</p>
+            <p class="popup-text" id="popupText">Something went wrong.</p>
+            <div class="popup-actions">
+                <button class="popup-close" id="popupCloseBtn">Okay</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DOM Elements ---
+        const entryScreen = document.getElementById('entryScreen');
+        const appShell = document.getElementById('appShell');
+        const startExperienceBtn = document.getElementById('startExperienceBtn');
+        const infoToggleBtn = document.getElementById('infoToggleBtn');
+        const infoPanel = document.getElementById('infoPanel');
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const previewImg = document.getElementById('previewImg');
+        const fileName = document.getElementById('fileName');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const styleDropdown = document.getElementById('styleDropdown');
+        const styleTrigger = document.getElementById('styleTrigger');
+        const styleTriggerLabel = document.getElementById('styleTriggerLabel');
+        const styleMenu = document.getElementById('styleMenu');
+        const styleSelector = document.getElementById('styleSelector');
+        const regenerateBtn = document.getElementById('regenerateBtn');
+        const loadingStatus = document.getElementById('loadingStatus');
+        const loadingStep = document.getElementById('loadingStep');
+        const errorMessage = document.getElementById('errorMessage');
+        const popupOverlay = document.getElementById('popupOverlay');
+        const popupText = document.getElementById('popupText');
+        const popupCloseBtn = document.getElementById('popupCloseBtn');
+        const results = document.getElementById('results');
+        const analysisSummary = document.getElementById('analysisSummary');
+        const colorSwatches = document.getElementById('colorSwatches');
+        const elementPills = document.getElementById('elementPills');
+        const moodBadges = document.getElementById('moodBadges');
+        const moodReason = document.getElementById('moodReason');
+        const suggestionsBlock = document.getElementById('suggestionsBlock');
+        const suggestionsHeading = document.getElementById('suggestionsHeading');
+        const suggestionsGrid = document.getElementById('suggestionsGrid');
+
+        let selectedFile = null;
+        let loadingInterval = null;
+        let lastAnalyzed = false;
+
+        // --- Auto-show analyzer if coming from /how ---
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.has('showanalyzer')) {
+            entryScreen.classList.add('hidden');
+            appShell.classList.add('visible');
+            window.history.replaceState({}, document.title, '/');
+        }
+
+        function openStyleDropdown() {
+            styleDropdown.classList.add('open');
+            styleTrigger.setAttribute('aria-expanded', 'true');
+        }
+
+        function closeStyleDropdown() {
+            styleDropdown.classList.remove('open');
+            styleTrigger.setAttribute('aria-expanded', 'false');
+        }
+
+        styleTrigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (styleDropdown.classList.contains('open')) {
+                closeStyleDropdown();
+            } else {
+                openStyleDropdown();
+            }
+        });
+
+        styleMenu.querySelectorAll('.style-dropdown__option').forEach((option) => {
+            option.addEventListener('click', () => {
+                styleMenu.querySelectorAll('.style-dropdown__option').forEach((opt) => {
+                    opt.classList.remove('is-selected');
+                });
+                option.classList.add('is-selected');
+                styleSelector.value = option.dataset.value;
+                styleTriggerLabel.textContent = option.textContent;
+                closeStyleDropdown();
+            });
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!styleDropdown.contains(e.target)) {
+                closeStyleDropdown();
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeStyleDropdown();
+            }
+        });
+
+        function showPopup(message) {
+            popupText.textContent = message;
+            popupOverlay.classList.add('visible');
+        }
+
+        function hidePopup() {
+            popupOverlay.classList.remove('visible');
+        }
+
+        function startStepProgress() {
+            const steps = [
+                'Validating room',
+                'Analyzing colors',
+                'Detecting elements',
+                'Generating suggestions',
+            ];
+            let idx = 0;
+            loadingStep.textContent = steps[idx];
+            loadingInterval = setInterval(() => {
+                idx = (idx + 1) % steps.length;
+                loadingStep.textContent = steps[idx];
+            }, 1300);
+        }
+
+        function stopStepProgress() {
+            if (loadingInterval) {
+                clearInterval(loadingInterval);
+                loadingInterval = null;
+            }
+            loadingStep.textContent = '';
+        }
+
+        popupCloseBtn.addEventListener('click', hidePopup);
+        popupOverlay.addEventListener('click', (e) => {
+            if (e.target === popupOverlay) {
+                hidePopup();
+            }
+        });
+
+        // --- Entry Interactions ---
+        startExperienceBtn.addEventListener('click', () => {
+            entryScreen.classList.add('hidden');
+            appShell.classList.add('visible');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        infoToggleBtn.addEventListener('click', () => {
+            infoPanel.classList.toggle('visible');
+            infoToggleBtn.textContent = infoPanel.classList.contains('visible') ? 'Hide Info' : 'Info';
+        });
+
+        // --- Drop Zone Handlers ---
+        dropZone.addEventListener('click', () => fileInput.click());
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+
+        dropZone.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            const files = e.dataTransfer.files;
+            if (files.length > 0 && files[0].type.startsWith('image/')) {
+                handleFile(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            selectedFile = file;
+            fileName.textContent = file.name;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImg.src = e.target.result;
+                previewImg.onload = () => {
+                    const ratio = previewImg.naturalWidth / previewImg.naturalHeight;
+                    if (ratio && Number.isFinite(ratio)) {
+                        dropZone.style.setProperty('--preview-ratio', `${previewImg.naturalWidth} / ${previewImg.naturalHeight}`);
+                    } else {
+                        dropZone.style.setProperty('--preview-ratio', '16 / 9');
+                    }
+                    dropZone.classList.add('has-image');
+                };
+            };
+            reader.readAsDataURL(file);
+
+            analyzeBtn.disabled = false;
+            regenerateBtn.disabled = true;
+            // Hide previous results and errors
+            results.classList.remove('visible');
+            errorMessage.classList.remove('visible');
+            lastAnalyzed = false;
+        }
+
+        async function runAnalysis() {
+            if (!selectedFile) return;
+
+            analyzeBtn.disabled = true;
+            regenerateBtn.disabled = true;
+            analyzeBtn.classList.add('loading');
+            loadingStatus.classList.add('visible');
+            startStepProgress();
+            results.classList.remove('visible');
+            errorMessage.classList.remove('visible');
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            formData.append('style', styleSelector.value || 'balanced');
+
+            try {
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                if (!response.ok) {
+                    const errData = await response.json().catch(() => ({}));
+                    throw new Error(errData.detail || `Server error (${response.status})`);
+                }
+
+                const data = await response.json();
+
+                try {
+                    localStorage.setItem('analysisData', JSON.stringify(data));
+                } catch (storageError) {
+                    console.warn('Could not save analysis data for the explainability page.');
+                }
+
+                renderResults(data);
+                lastAnalyzed = true;
+                regenerateBtn.disabled = false;
+            } catch (err) {
+                const fallbackMessage = 'Something went wrong. Please try again.';
+                showPopup(err.message || fallbackMessage);
+            } finally {
+                analyzeBtn.disabled = false;
+                analyzeBtn.classList.remove('loading');
+                loadingStatus.classList.remove('visible');
+                stopStepProgress();
+            }
+        }
+
+        // --- Analyze ---
+        analyzeBtn.addEventListener('click', runAnalysis);
+        regenerateBtn.addEventListener('click', () => {
+            if (lastAnalyzed && selectedFile) {
+                runAnalysis();
+            }
+        });
+
+        // --- Render Results ---
+        function renderResults(data) {
+            renderAnalysisSummary(data.analysis_summary || {});
+
+            // Colors
+            colorSwatches.innerHTML = '';
+            (data.dominant_colors || []).forEach((color) => {
+                const hex = color.hex || color;
+                const pct = typeof color.percentage === 'number' ? `${color.percentage}%` : '';
+                const tone = color.tone || '';
+                const swatch = document.createElement('div');
+                swatch.className = 'swatch';
+                swatch.innerHTML = `
+                    <div class="swatch__circle" style="background-color: ${hex}"></div>
+                    <span class="swatch__hex">${hex}</span>
+                    <span class="swatch__meta">${pct}${pct && tone ? ' • ' : ''}${tone}</span>
+                `;
+                colorSwatches.appendChild(swatch);
+            });
+
+            // Detected elements
+            elementPills.innerHTML = '';
+            (data.detected_items || []).forEach(item => {
+                const pill = document.createElement('span');
+                pill.className = 'pill';
+                pill.innerHTML = `${item.item} <span class="pill__score">${(item.confidence * 100).toFixed(0)}%</span>`;
+                elementPills.appendChild(pill);
+            });
+
+            // Moods
+            moodBadges.innerHTML = '';
+            (data.moods || []).forEach((moodObj) => {
+                const mood = moodObj.mood || moodObj;
+                const confidence = moodObj.confidence ? ` ${(moodObj.confidence * 100).toFixed(0)}%` : '';
+                const badge = document.createElement('span');
+                badge.className = 'mood-badge';
+                badge.textContent = `${mood}${confidence}`;
+                moodBadges.appendChild(badge);
+            });
+            moodReason.textContent = (data.moods || []).map(m => m.reason).filter(Boolean).join(' | ');
+
+            // Suggestions
+            suggestionsGrid.innerHTML = '';
+            const suggestions = Array.isArray(data.suggestions) ? data.suggestions : [];
+            suggestions.forEach((s, i) => {
+                const card = document.createElement('div');
+                card.className = 'suggestion-card';
+                card.innerHTML = `
+                    <span class="suggestion-card__number">${i + 1}</span>
+                    <div class="suggestion-card__content">${formatStructuredSuggestion(s)}</div>
+                `;
+                suggestionsGrid.appendChild(card);
+            });
+
+            if (!suggestions.length) {
+                const card = document.createElement('div');
+                card.className = 'suggestion-card';
+                card.innerHTML = `<div class="suggestion-card__content">No suggestions generated.</div>`;
+                suggestionsGrid.appendChild(card);
+            }
+
+            // Trigger heading pop animation each time new suggestions render.
+            suggestionsBlock.classList.remove('pop');
+            void suggestionsHeading.offsetWidth;
+            suggestionsBlock.classList.add('pop');
+
+            // Show results with smooth scroll
+            results.classList.add('visible');
+            setTimeout(() => {
+                results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 100);
+        }
+
+        function renderAnalysisSummary(summary) {
+            const elements = (summary.elements || []).join(', ') || 'N/A';
+            const colors = (summary.colors || []).join(', ') || 'N/A';
+            const moods = (summary.mood || []).join(', ') || 'N/A';
+            analysisSummary.innerHTML = `
+                <p class="analysis-report__row"><strong>Detected Elements:</strong> ${escapeHtml(elements)}</p>
+                <p class="analysis-report__row"><strong>Dominant Colors:</strong> ${escapeHtml(colors)}</p>
+                <p class="analysis-report__row"><strong>Mood:</strong> ${escapeHtml(moods)}</p>
+            `;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function renderListSection(label, items) {
+            const safeItems = (items || []).map(v => `<li>${escapeHtml(v)}</li>`).join('');
+            return `<span class="suggestion-card__label">${label}:</span><ul>${safeItems}</ul>`;
+        }
+
+        function renderPalette(colors) {
+            const chips = (colors || []).map((hex) => {
+                return `<span class="palette-chip"><span class="palette-dot" style="background:${hex}"></span>${escapeHtml(hex)}</span>`;
+            }).join('');
+            return `<span class="suggestion-card__label">Color Palette:</span><div class="palette-row">${chips}</div>`;
+        }
+
+        function renderLinks(links = {}) {
+            const entries = Object.entries(links);
+            if (!entries.length) return '';
+            const rows = entries.map(([k, v]) => `<li>${escapeHtml(k)}: <a href="${v}" target="_blank" rel="noopener noreferrer">${v}</a></li>`).join('');
+            return `<span class="suggestion-card__label">Redesign Links:</span><ul>${rows}</ul>`;
+        }
+
+        function formatStructuredSuggestion(s) {
+            return `
+                <h3 class="suggestion-card__title">${escapeHtml(s.theme_name || 'Untitled')}</h3>
+                ${renderPalette(s.color_palette || [])}
+                ${renderListSection('Furniture Changes', s.furniture_changes || [])}
+                ${renderListSection('Lighting Suggestions', s.lighting_suggestions || [])}
+                ${renderListSection('Decor Tips', s.decor_tips || [])}
+                <span class="suggestion-card__label">Why this suggestion?</span><br>${escapeHtml(s.why_this_suggestion || '')}<br><br>
+                ${renderLinks(s.links || {})}
+            `;
+        }
+    </script>
+</body>
+</html>

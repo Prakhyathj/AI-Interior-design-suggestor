@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="ROOM.AI explainability page showing how the ML pipeline analyzed the uploaded room image.">
+    <title>ROOM.AI - Explain AI / How It Works</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=DM+Serif+Display&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #0d0d0b;
+            --panel: rgba(22, 22, 18, 0.72);
+            --panel-strong: rgba(28, 27, 21, 0.88);
+            --border: rgba(212, 168, 83, 0.24);
+            --border-strong: rgba(212, 168, 83, 0.42);
+            --gold: #d4a853;
+            --gold-soft: rgba(212, 168, 83, 0.16);
+            --orange: #c4673a;
+            --text: #f3eee2;
+            --muted: #9b9487;
+            --subtle: #676155;
+            --shadow: 0 24px 80px rgba(0, 0, 0, 0.48);
+            --radius-xl: 26px;
+            --radius-lg: 18px;
+            --radius-md: 14px;
+            --radius-sm: 10px;
+            --font-heading: 'DM Serif Display', serif;
+            --font-body: 'DM Sans', sans-serif;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background:
+                radial-gradient(circle at top right, rgba(212, 168, 83, 0.12), transparent 30%),
+                radial-gradient(circle at bottom left, rgba(196, 103, 58, 0.10), transparent 28%),
+                linear-gradient(180deg, #0b0b09 0%, #11110d 100%);
+            color: var(--text);
+            font-family: var(--font-body);
+            overflow-x: hidden;
+        }
+
+        body::before,
+        body::after {
+            content: '';
+            position: fixed;
+            border-radius: 50%;
+            pointer-events: none;
+            filter: blur(4px);
+            z-index: 0;
+        }
+
+        body::before {
+            width: 520px;
+            height: 520px;
+            top: -180px;
+            right: -200px;
+            background: radial-gradient(circle, rgba(212, 168, 83, 0.12), transparent 70%);
+        }
+
+        body::after {
+            width: 620px;
+            height: 620px;
+            bottom: -250px;
+            left: -220px;
+            background: radial-gradient(circle, rgba(196, 103, 58, 0.10), transparent 70%);
+        }
+
+        .page {
+            position: relative;
+            z-index: 1;
+            width: min(1420px, calc(100% - 32px));
+            margin: 0 auto;
+            padding: 24px 0 42px;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 18px 0 28px;
+        }
+
+        .brand {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .brand__eyebrow {
+            font-size: 11px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--gold);
+        }
+
+        .brand__title {
+            font-family: var(--font-heading);
+            font-size: clamp(26px, 4vw, 42px);
+            letter-spacing: 2px;
+            line-height: 1;
+        }
+
+        .topbar__actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .button {
+            appearance: none;
+            border: 1px solid transparent;
+            border-radius: 9999px;
+            padding: 11px 18px;
+            font-size: 12px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            text-decoration: none;
+            cursor: pointer;
+            transition: transform 180ms ease, background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+            font-weight: 600;
+        }
+
+        .button:hover {
+            transform: translateY(-1px);
+        }
+
+        .button--primary {
+            background: var(--gold);
+            color: #120f0a;
+            box-shadow: 0 10px 26px rgba(212, 168, 83, 0.18);
+        }
+
+        .button--primary:hover {
+            background: #e0b860;
+        }
+
+        .button--ghost {
+            background: rgba(212, 168, 83, 0.06);
+            color: var(--text);
+            border-color: var(--border);
+        }
+
+        .button--ghost:hover {
+            border-color: var(--border-strong);
+            background: rgba(212, 168, 83, 0.10);
+        }
+
+        .glass {
+            position: relative;
+            background: linear-gradient(165deg, rgba(32, 31, 25, 0.72), rgba(13, 13, 10, 0.86));
+            border: 1px solid var(--border);
+            border-radius: var(--radius-xl);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(18px) saturate(120%);
+            -webkit-backdrop-filter: blur(18px) saturate(120%);
+            overflow: hidden;
+        }
+
+        .glass::before {
+            content: '';
+            position: absolute;
+            inset: 0 0 auto 0;
+            height: 2px;
+            background: linear-gradient(90deg, var(--gold), var(--orange));
+        }
+
+        .hero {
+            display: grid;
+            grid-template-columns: minmax(0, 1.5fr) minmax(320px, 0.8fr);
+            gap: 18px;
+            padding: 28px;
+            animation: fadeUp 520ms ease both;
+        }
+
+        .hero__title {
+            margin: 0 0 12px;
+            font-family: var(--font-heading);
+            font-size: clamp(38px, 6vw, 78px);
+            line-height: 0.95;
+            letter-spacing: 1px;
+        }
+
+        .hero__title span {
+            color: var(--gold);
+        }
+
+        .hero__copy {
+            max-width: 760px;
+            color: var(--muted);
+            font-size: 15px;
+            line-height: 1.8;
+            margin-bottom: 20px;
+        }
+
+        .hero__chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 12px;
+            border-radius: 9999px;
+            border: 1px solid rgba(212, 168, 83, 0.18);
+            background: rgba(212, 168, 83, 0.05);
+            color: var(--text);
+            font-size: 12px;
+            letter-spacing: 0.6px;
+        }
+
+        .summary-card {
+            padding: 22px;
+            border-radius: var(--radius-lg);
+            border: 1px solid rgba(212, 168, 83, 0.18);
+            background: linear-gradient(180deg, rgba(22, 22, 18, 0.80), rgba(20, 19, 15, 0.92));
+            align-self: stretch;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 18px;
+        }
+
+        .summary-card__label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            color: var(--gold);
+        }
+
+        .summary-card__value {
+            font-family: var(--font-heading);
+            font-size: clamp(42px, 5vw, 62px);
+            margin: 4px 0 8px;
+            line-height: 1;
+        }
+
+        .summary-card__sub {
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.7;
+            margin-bottom: 14px;
+        }
+
+        .progress {
+            width: 100%;
+            height: 12px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.06);
+            overflow: hidden;
+            border: 1px solid rgba(212, 168, 83, 0.14);
+        }
+
+        .progress__fill {
+            height: 100%;
+            width: 0;
+            border-radius: inherit;
+            background: linear-gradient(90deg, var(--gold), #f0c56a, var(--orange));
+            box-shadow: 0 0 18px rgba(212, 168, 83, 0.22);
+            transition: width 900ms cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .panel-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            gap: 18px;
+            margin-top: 18px;
+        }
+
+        .panel {
+            padding: 24px;
+            animation: fadeUp 580ms ease both;
+        }
+
+        .panel__header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+        .panel__eyebrow {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            color: var(--gold);
+        }
+
+        .panel__title {
+            margin: 6px 0 0;
+            font-family: var(--font-heading);
+            font-size: 28px;
+            letter-spacing: 0.5px;
+        }
+
+        .panel__note {
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.6;
+            max-width: 440px;
+        }
+
+        .pipeline {
+            display: grid;
+            gap: 12px;
+        }
+
+        .step {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            gap: 14px;
+            align-items: center;
+            padding: 14px 16px;
+            border-radius: var(--radius-md);
+            border: 1px solid rgba(212, 168, 83, 0.12);
+            background: rgba(255, 255, 255, 0.02);
+            transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
+        }
+
+        .step:hover {
+            transform: translateY(-1px);
+            background: rgba(212, 168, 83, 0.04);
+            border-color: rgba(212, 168, 83, 0.22);
+        }
+
+        .step__index {
+            width: 34px;
+            height: 34px;
+            border-radius: 9999px;
+            display: grid;
+            place-items: center;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--gold);
+            background: rgba(212, 168, 83, 0.10);
+            border: 1px solid rgba(212, 168, 83, 0.18);
+            flex: 0 0 auto;
+        }
+
+        .step__body {
+            min-width: 0;
+        }
+
+        .step__name {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+        }
+
+        .step__desc {
+            margin-top: 4px;
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.55;
+        }
+
+        .step__status {
+            padding: 8px 12px;
+            border-radius: 9999px;
+            font-size: 11px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            border: 1px solid rgba(212, 168, 83, 0.12);
+            color: var(--muted);
+            white-space: nowrap;
+        }
+
+        .step.is-complete {
+            border-color: rgba(212, 168, 83, 0.28);
+            background: linear-gradient(180deg, rgba(212, 168, 83, 0.08), rgba(255, 255, 255, 0.02));
+        }
+
+        .step.is-complete .step__status {
+            color: #eed39b;
+            border-color: rgba(212, 168, 83, 0.28);
+            background: rgba(212, 168, 83, 0.10);
+        }
+
+        .step.is-pending .step__index {
+            color: var(--subtle);
+            background: rgba(255, 255, 255, 0.04);
+            border-color: rgba(255, 255, 255, 0.06);
+        }
+
+        .content-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 18px;
+            margin-top: 18px;
+        }
+
+        .section-card {
+            padding: 22px;
+            animation: fadeUp 620ms ease both;
+        }
+
+        .section-card__title {
+            margin: 0 0 8px;
+            font-family: var(--font-heading);
+            font-size: 26px;
+        }
+
+        .section-card__subtitle {
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.7;
+            margin-bottom: 16px;
+        }
+
+        .item-list {
+            display: grid;
+            gap: 12px;
+        }
+
+        .item-card {
+            border: 1px solid rgba(212, 168, 83, 0.16);
+            border-radius: var(--radius-md);
+            background: rgba(255, 255, 255, 0.02);
+            padding: 14px;
+            transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
+        }
+
+        .item-card:hover {
+            transform: translateY(-1px);
+            border-color: rgba(212, 168, 83, 0.28);
+            background: rgba(212, 168, 83, 0.05);
+        }
+
+        .item-card__top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+
+        .item-card__name {
+            font-size: 15px;
+            font-weight: 600;
+            text-transform: capitalize;
+        }
+
+        .item-card__score {
+            color: var(--gold);
+            font-size: 12px;
+            letter-spacing: 1px;
+        }
+
+        .item-card__bar {
+            width: 100%;
+            height: 10px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.05);
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+
+        .item-card__fill {
+            height: 100%;
+            width: 0;
+            border-radius: inherit;
+            background: linear-gradient(90deg, var(--gold), var(--orange));
+            transition: width 850ms cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .item-card__meta {
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        .color-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .color-card {
+            overflow: hidden;
+            border-radius: var(--radius-md);
+            border: 1px solid rgba(212, 168, 83, 0.14);
+            background: rgba(255, 255, 255, 0.03);
+            min-height: 150px;
+        }
+
+        .color-card__swatch {
+            height: 86px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.02));
+        }
+
+        .color-card__body {
+            padding: 12px;
+            display: grid;
+            gap: 4px;
+        }
+
+        .color-card__hex {
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: 0.8px;
+        }
+
+        .color-card__meta {
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .mood-list {
+            display: grid;
+            gap: 12px;
+        }
+
+        .mood-card {
+            padding: 14px;
+            border-radius: var(--radius-md);
+            border: 1px solid rgba(212, 168, 83, 0.16);
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .mood-card__top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+
+        .mood-card__name {
+            font-size: 16px;
+            font-weight: 600;
+            text-transform: capitalize;
+        }
+
+        .mood-card__confidence {
+            color: var(--gold);
+            font-size: 12px;
+            letter-spacing: 1px;
+        }
+
+        .explain-panel {
+            margin-top: 18px;
+            padding: 24px;
+            animation: fadeUp 700ms ease both;
+        }
+
+        .explain-card {
+            display: grid;
+            gap: 16px;
+        }
+
+        .explain-card__text {
+            color: var(--text);
+            font-size: 18px;
+            line-height: 1.8;
+            max-width: 920px;
+        }
+
+        .reason-points {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .reason-point {
+            padding: 14px;
+            border-radius: var(--radius-sm);
+            border: 1px solid rgba(212, 168, 83, 0.14);
+            background: rgba(255, 255, 255, 0.02);
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .empty-state {
+            display: none;
+            padding: 42px 24px;
+            text-align: center;
+        }
+
+        .empty-state.is-visible {
+            display: block;
+            animation: fadeUp 420ms ease both;
+        }
+
+        .empty-state__title {
+            margin: 0 0 10px;
+            font-family: var(--font-heading);
+            font-size: clamp(30px, 4vw, 54px);
+        }
+
+        .empty-state__copy {
+            color: var(--muted);
+            font-size: 15px;
+            line-height: 1.8;
+            max-width: 680px;
+            margin: 0 auto 24px;
+        }
+
+        .source-note {
+            margin-top: 16px;
+            color: var(--subtle);
+            font-size: 12px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(18px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @media (max-width: 1100px) {
+            .hero,
+            .panel-grid,
+            .content-grid,
+            .reason-points {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 720px) {
+            .page {
+                width: min(100% - 20px, 1420px);
+                padding-top: 14px;
+            }
+
+            .topbar {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .hero,
+            .panel,
+            .section-card,
+            .explain-panel {
+                padding: 18px;
+            }
+
+            .step {
+                grid-template-columns: auto minmax(0, 1fr);
+            }
+
+            .step__status {
+                grid-column: 2 / 3;
+                justify-self: start;
+            }
+
+            .color-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="page">
+        <header class="topbar">
+            <div class="brand">
+                <div class="brand__eyebrow">ROOM.AI</div>
+                <div class="brand__title">Explain AI / How It Works</div>
+            </div>
+            <div class="topbar__actions">
+                <button class="button button--ghost" id="regenerateBtn" type="button">Regenerate</button>
+                <a class="button button--primary" href="/?showanalyzer=1">Back to Analyzer</a>
+            </div>
+        </header>
+
+        <section class="glass hero" aria-labelledby="heroTitle">
+            <div>
+                <p class="brand__eyebrow">Dynamic explanation for this uploaded room</p>
+                <h1 class="hero__title" id="heroTitle">See how the model turned <span>pixels</span> into design reasoning.</h1>
+                <p class="hero__copy" id="heroCopy">
+                    This page reads the exact analysis result that was stored after /analyze, then highlights the ML steps, confidence values, detected elements, dominant colors, and mood labels used to generate the redesign advice.
+                </p>
+                <div class="hero__chips" id="heroChips"></div>
+            </div>
+
+            <aside class="summary-card" aria-label="Room validation summary">
+                <div>
+                    <div class="summary-card__label">Room Confidence</div>
+                    <div class="summary-card__value" id="roomConfidenceValue">--%</div>
+                    <div class="summary-card__sub" id="roomConfidenceText">Waiting for analysis data.</div>
+                </div>
+                <div>
+                    <div class="progress" aria-hidden="true">
+                        <div class="progress__fill" id="roomConfidenceBar"></div>
+                    </div>
+                    <div class="source-note" id="dataSourceNote">Loaded from localStorage</div>
+                </div>
+            </aside>
+        </section>
+
+        <section class="glass panel" style="margin-top: 18px;">
+            <div class="panel__header">
+                <div>
+                    <div class="panel__eyebrow">Pipeline Visualization</div>
+                    <h2 class="panel__title">What completed for this image</h2>
+                </div>
+                <p class="panel__note">
+                    Completed steps are highlighted from the actual response so the workflow reflects the specific uploaded image, not a generic template.
+                </p>
+            </div>
+            <div class="pipeline" id="pipelineSteps"></div>
+        </section>
+
+        <section class="content-grid">
+            <article class="glass section-card">
+                <h3 class="section-card__title">Detected Elements</h3>
+                <p class="section-card__subtitle">Top objects and architectural cues with their confidence values.</p>
+                <div class="item-list" id="detectedItems"></div>
+            </article>
+
+            <article class="glass section-card">
+                <h3 class="section-card__title">Color Analysis</h3>
+                <p class="section-card__subtitle">The five strongest colors pulled from the uploaded room photo.</p>
+                <div class="color-grid" id="colorGrid"></div>
+            </article>
+
+            <article class="glass section-card">
+                <h3 class="section-card__title">Mood Classification</h3>
+                <p class="section-card__subtitle">The top one or two mood labels that most closely matched the scene.</p>
+                <div class="mood-list" id="moodList"></div>
+            </article>
+        </section>
+
+        <section class="glass explain-panel">
+            <div class="panel__header">
+                <div>
+                    <div class="panel__eyebrow">Explanation</div>
+                    <h2 class="panel__title">Simple reasoning from the ML pipeline</h2>
+                </div>
+                <p class="panel__note">This turns the model outputs into a plain-language interpretation of why the room was classified the way it was.</p>
+            </div>
+            <div class="explain-card">
+                <div class="explain-card__text" id="explanationText"></div>
+                <div class="reason-points" id="reasonPoints"></div>
+            </div>
+        </section>
+
+        <section class="glass empty-state" id="emptyState">
+            <h2 class="empty-state__title">No analysis data found</h2>
+            <p class="empty-state__copy">
+                Run an analysis from the main ROOM.AI analyzer first. The /how page expects the last /analyze response to be stored in localStorage under analysisData.
+            </p>
+            <div class="topbar__actions" style="justify-content: center;">
+                <a class="button button--primary" href="/">Go to Analyzer</a>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const regenerateBtn = document.getElementById('regenerateBtn');
+        const emptyState = document.getElementById('emptyState');
+        const roomConfidenceValue = document.getElementById('roomConfidenceValue');
+        const roomConfidenceText = document.getElementById('roomConfidenceText');
+        const roomConfidenceBar = document.getElementById('roomConfidenceBar');
+        const pipelineSteps = document.getElementById('pipelineSteps');
+        const detectedItems = document.getElementById('detectedItems');
+        const colorGrid = document.getElementById('colorGrid');
+        const moodList = document.getElementById('moodList');
+        const explanationText = document.getElementById('explanationText');
+        const reasonPoints = document.getElementById('reasonPoints');
+        const heroChips = document.getElementById('heroChips');
+        const dataSourceNote = document.getElementById('dataSourceNote');
+
+        function formatConfidence(value, digits = 2) {
+            if (!Number.isFinite(value)) {
+                return '0%';
+            }
+            const pct = value <= 1 ? value * 100 : value;
+            return `${pct.toFixed(digits)}%`;
+        }
+
+        function buildPipelineSteps(data) {
+            const debugSteps = Array.isArray(data?.debug_info?.pipeline_steps) ? data.debug_info.pipeline_steps : [];
+            if (debugSteps.length) {
+                return debugSteps;
+            }
+
+            const detectedCount = Array.isArray(data?.detected_items) ? data.detected_items.length : 0;
+            const colorCount = Array.isArray(data?.dominant_colors) ? data.dominant_colors.length : 0;
+            const moodCount = Array.isArray(data?.moods) ? data.moods.length : 0;
+            const suggestionCount = Array.isArray(data?.suggestions) ? data.suggestions.length : 0;
+            const roomConfidence = Number(data?.debug_info?.room_confidence || 0);
+
+            return [
+                { label: 'Upload Image', completed: true, detail: 'User submitted a room photo.' },
+                { label: 'Room Validation', completed: roomConfidence > 0, confidence: roomConfidence },
+                { label: 'Color Extraction', completed: colorCount > 0, count: colorCount },
+                { label: 'Element Detection', completed: detectedCount > 0, count: detectedCount },
+                { label: 'Mood Classification', completed: moodCount > 0, count: moodCount },
+                { label: 'Suggestion Generation', completed: suggestionCount > 0, count: suggestionCount },
+            ];
+        }
+
+        function buildExplanation(data) {
+            const detected = Array.isArray(data.detected_items) ? data.detected_items : [];
+            const colors = Array.isArray(data.dominant_colors) ? data.dominant_colors : [];
+            const moods = Array.isArray(data.moods) ? data.moods : [];
+
+            const topItems = detected.slice(0, 2).map((item) => item.item).filter(Boolean);
+            const topColors = colors.slice(0, 3).map((color) => color.hex).filter(Boolean);
+            const warmCount = colors.filter((color) => color.tone === 'warm').length;
+            const coolCount = colors.filter((color) => color.tone === 'cool').length;
+            const neutralCount = colors.filter((color) => color.tone === 'neutral').length;
+            const topMood = moods[0]?.mood || 'balanced';
+            const topMoodScore = moods[0]?.confidence;
+
+            const itemText = topItems.length ? topItems.join(' and ') : 'subtle room features';
+            const colorText = topColors.length ? topColors.join(', ') : 'a restrained palette';
+            const toneText = warmCount >= Math.max(coolCount, neutralCount)
+                ? 'warm tones'
+                : coolCount > warmCount
+                    ? 'cool tones'
+                    : 'neutral tones';
+
+            return {
+                lead: `Detected ${itemText} with ${colorText} and ${toneText} -> classified as ${topMood}.`,
+                bullets: [
+                    `Room validation confidence: ${formatConfidence(Number(data?.debug_info?.room_confidence || 0), 1)}.`,
+                    `Detected ${detected.length} element${detected.length === 1 ? '' : 's'} and kept the strongest matches for explainability.`,
+                    `Top mood: ${topMood}${Number.isFinite(topMoodScore) ? ` (${topMoodScore.toFixed(2)})` : ''}.`,
+                ],
+            };
+        }
+
+        function renderList(target, items, emptyText, createCard) {
+            target.innerHTML = '';
+            if (!items.length) {
+                const empty = document.createElement('div');
+                empty.className = 'item-card';
+                empty.textContent = emptyText;
+                target.appendChild(empty);
+                return;
+            }
+            items.forEach((item, index) => {
+                const node = createCard(item, index);
+                target.appendChild(node);
+            });
+        }
+
+        function render() {
+            const data = JSON.parse(localStorage.getItem("analysisData"));
+
+            if (!data) {
+                emptyState.classList.add('is-visible');
+                return;
+            }
+
+            const roomConfidence = Number(data?.debug_info?.room_confidence || 0);
+            const roomPercent = Math.max(0, Math.min(100, roomConfidence <= 1 ? roomConfidence * 100 : roomConfidence));
+            roomConfidenceValue.textContent = `${roomPercent.toFixed(0)}%`;
+            roomConfidenceText.textContent = data?.debug_info?.room_valid ? 'The image passed room validation and moved through the pipeline.' : 'Room validation metadata was not marked as valid.';
+            roomConfidenceBar.style.width = `${roomPercent}%`;
+
+            const summaryChips = [
+                data.style ? `Style: ${data.style}` : 'Style: balanced',
+                `Detected items: ${(data.detected_items || []).length}`,
+                `Colors: ${(data.dominant_colors || []).length}`,
+                `Moods: ${(data.moods || []).length}`,
+            ];
+            heroChips.innerHTML = '';
+            summaryChips.forEach((label) => {
+                const chip = document.createElement('span');
+                chip.className = 'chip';
+                chip.textContent = label;
+                heroChips.appendChild(chip);
+            });
+
+            const steps = buildPipelineSteps(data);
+            pipelineSteps.innerHTML = '';
+            steps.forEach((step, index) => {
+                const row = document.createElement('div');
+                row.className = `step ${step.completed ? 'is-complete' : 'is-pending'}`;
+
+                const indexNode = document.createElement('div');
+                indexNode.className = 'step__index';
+                indexNode.textContent = String(index + 1).padStart(2, '0');
+
+                const body = document.createElement('div');
+                body.className = 'step__body';
+
+                const name = document.createElement('div');
+                name.className = 'step__name';
+                name.textContent = step.label || `Step ${index + 1}`;
+
+                const desc = document.createElement('div');
+                desc.className = 'step__desc';
+                if (typeof step.confidence === 'number') {
+                    desc.textContent = `Confidence: ${formatConfidence(step.confidence, 1)}`;
+                } else if (typeof step.count === 'number') {
+                    desc.textContent = `${step.count} output${step.count === 1 ? '' : 's'} captured.`;
+                } else {
+                    desc.textContent = step.detail || (step.completed ? 'Completed from the uploaded image.' : 'Pending');
+                }
+
+                body.appendChild(name);
+                body.appendChild(desc);
+
+                const status = document.createElement('div');
+                status.className = 'step__status';
+                status.textContent = step.completed ? 'Completed' : 'Pending';
+
+                row.appendChild(indexNode);
+                row.appendChild(body);
+                row.appendChild(status);
+                pipelineSteps.appendChild(row);
+            });
+
+            renderList(detectedItems, Array.isArray(data.detected_items) ? data.detected_items.slice(0, 5) : [], 'No detected elements were returned for this analysis.', (item) => {
+                const card = document.createElement('div');
+                card.className = 'item-card';
+
+                const top = document.createElement('div');
+                top.className = 'item-card__top';
+
+                const name = document.createElement('div');
+                name.className = 'item-card__name';
+                name.textContent = item.item || 'unknown';
+
+                const score = document.createElement('div');
+                score.className = 'item-card__score';
+                score.textContent = Number.isFinite(item.confidence) ? item.confidence.toFixed(2) : '0.00';
+
+                const bar = document.createElement('div');
+                bar.className = 'item-card__bar';
+
+                const fill = document.createElement('div');
+                fill.className = 'item-card__fill';
+                fill.style.width = `${Math.max(0, Math.min(100, (Number(item.confidence) || 0) * 100))}%`;
+
+                const meta = document.createElement('div');
+                meta.className = 'item-card__meta';
+                meta.textContent = item.item && item.confidence ? `Detected as ${item.item} with support from the CLIP scoring pass.` : 'This item was kept because it passed the confidence threshold.';
+
+                bar.appendChild(fill);
+                top.appendChild(name);
+                top.appendChild(score);
+                card.appendChild(top);
+                card.appendChild(bar);
+                card.appendChild(meta);
+                return card;
+            });
+
+            renderList(colorGrid, Array.isArray(data.dominant_colors) ? data.dominant_colors.slice(0, 5) : [], 'No dominant colors were returned for this analysis.', (color) => {
+                const card = document.createElement('div');
+                card.className = 'color-card';
+
+                const swatch = document.createElement('div');
+                swatch.className = 'color-card__swatch';
+                swatch.style.background = color.hex || '#000000';
+
+                const body = document.createElement('div');
+                body.className = 'color-card__body';
+
+                const hex = document.createElement('div');
+                hex.className = 'color-card__hex';
+                hex.textContent = color.hex || '#000000';
+
+                const meta = document.createElement('div');
+                meta.className = 'color-card__meta';
+                meta.textContent = `${Number.isFinite(color.percentage) ? `${color.percentage}%` : '0%'} ${color.tone ? `| ${color.tone}` : ''}`.trim();
+
+                body.appendChild(hex);
+                body.appendChild(meta);
+                card.appendChild(swatch);
+                card.appendChild(body);
+                return card;
+            });
+
+            renderList(moodList, Array.isArray(data.moods) ? data.moods.slice(0, 2) : [], 'No mood labels were returned for this analysis.', (mood) => {
+                const card = document.createElement('div');
+                card.className = 'mood-card';
+
+                const top = document.createElement('div');
+                top.className = 'mood-card__top';
+
+                const name = document.createElement('div');
+                name.className = 'mood-card__name';
+                name.textContent = mood.mood || 'unknown';
+
+                const score = document.createElement('div');
+                score.className = 'mood-card__confidence';
+                score.textContent = Number.isFinite(mood.confidence) ? mood.confidence.toFixed(2) : '0.00';
+
+                const bar = document.createElement('div');
+                bar.className = 'progress';
+
+                const fill = document.createElement('div');
+                fill.className = 'progress__fill';
+                fill.style.width = `${Math.max(0, Math.min(100, (Number(mood.confidence) || 0) * 100))}%`;
+
+                const reason = document.createElement('div');
+                reason.className = 'item-card__meta';
+                reason.textContent = mood.reason || 'No mood explanation returned.';
+
+                bar.appendChild(fill);
+                top.appendChild(name);
+                top.appendChild(score);
+                card.appendChild(top);
+                card.appendChild(bar);
+                card.appendChild(reason);
+                return card;
+            });
+
+            const explanation = buildExplanation(data);
+            explanationText.textContent = explanation.lead;
+            reasonPoints.innerHTML = '';
+            explanation.bullets.forEach((bullet) => {
+                const point = document.createElement('div');
+                point.className = 'reason-point';
+                point.textContent = bullet;
+                reasonPoints.appendChild(point);
+            });
+
+            dataSourceNote.textContent = 'Loaded from localStorage after the last /analyze response.';
+        }
+
+        regenerateBtn.addEventListener('click', () => {
+            localStorage.removeItem('analysisData');
+            window.location.href = '/?showanalyzer=1';
+        });
+
+        render();
+    </script>
+</body>
+</html>
